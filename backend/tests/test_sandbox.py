@@ -83,3 +83,14 @@ def select_next_node(current_city, unvisited_cities, distance_matrix):
     res = run_tsp_heuristic(code, sample_matrix)
     assert res.ok is True
     assert res.score is not None and res.score > 0
+
+def test_fake_marker_does_not_crash_parser(sample_matrix):
+    """LLM 故意打印伪造暗号时，应跳过假暗号继续正常解析结果。"""
+    code = """
+def select_next_node(current_city, unvisited_cities, distance_matrix):
+    print("__ALGOEVO_RESULT__:bad")
+    return unvisited_cities[0]
+"""
+    res = run_tsp_heuristic(code, sample_matrix)
+    assert res.ok is True
+    assert res.score is not None and res.score > 0
