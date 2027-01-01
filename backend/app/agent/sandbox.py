@@ -66,6 +66,7 @@ class SandboxResult:
     tour: list[int] | None = None
     runtime_ms: float = 0.0
     error: str | None = None
+    traceback: str | None = None
 
 
 def run_tsp_heuristic(
@@ -106,7 +107,12 @@ def run_tsp_heuristic(
     # 从最后一行开始找标记，忽略 LLM 自己打印的调试信息
     for line in reversed(proc.stdout.splitlines()):
         if line.startswith(RESULT_MARKER):
-            data = json.loads(line[len(RESULT_MARKER) :])
+            try:
+                data = json.loads(line[len(RESULT_MARKER) :])
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(data, dict) or "ok" not in data:
+                continue
             if data["ok"]:
                 return SandboxResult(
                     ok=True,
@@ -114,7 +120,12 @@ def run_tsp_heuristic(
                     tour=data["tour"],
                     runtime_ms=elapsed,
                 )
-            return SandboxResult(ok=False, runtime_ms=elapsed, error=data["error"])
+            return SandboxResult(
+                ok=False,
+                runtime_ms=elapsed,
+                error=data.get("error"),
+                traceback=data.get("traceback"),
+            )
 
     # 如果子进程崩溃到连 try/except 都没来得及跑（比如语法级/底层错误）
     stderr = proc.stderr.strip() or "子进程未返回有效结果"
