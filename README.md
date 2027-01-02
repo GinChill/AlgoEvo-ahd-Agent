@@ -1,6 +1,4 @@
 
-cat << 'EOF' > ~/algoevo-agent/README.md
-
 # AlgoEvo Agent
 
 基于 LLM 自动生成、评测与迭代启发式算法（AHD / EoH）的轻量级实验平台。

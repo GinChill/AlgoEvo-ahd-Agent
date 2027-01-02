@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import time
+from app.problems.tsp import validate_tour
 
 # 用特殊前缀标记最终结果行，防止 LLM 代码里的 print() 干扰 JSON 解析
 RESULT_MARKER = "__ALGOEVO_RESULT__:"
@@ -44,12 +45,9 @@ def main():
         unvisited.remove(next_city)
         current = next_city
 
-    # 用距离矩阵计算闭合回路总长度
-    total_distance = 0.0
-    for i in range(n):
-        total_distance += dist_matrix[tour[i]][tour[(i + 1) % n]]
 
-    print(MARKER + json.dumps({{"ok": True, "tour": tour, "score": total_distance}}))
+
+    print(MARKER + json.dumps({{"ok": True, "tour": tour}}))
 
 try:
     main()
@@ -114,10 +112,24 @@ def run_tsp_heuristic(
             if not isinstance(data, dict) or "ok" not in data:
                 continue
             if data["ok"]:
+                tour = data.get("tour")
+                try:
+                    validate_tour(tour, len(distance_matrix))
+                except ValueError as e:
+                    return SandboxResult(
+                        ok=False,
+                        runtime_ms=elapsed,
+                        error=f"非法路径: {e}",
+                    )
+                n = len(distance_matrix)
+                score = sum(
+                    distance_matrix[tour[i]][tour[(i + 1) % n]]
+                    for i in range(n)
+                )
                 return SandboxResult(
                     ok=True,
-                    score=data["score"],
-                    tour=data["tour"],
+                    score=score,
+                    tour=tour,
                     runtime_ms=elapsed,
                 )
             return SandboxResult(
@@ -126,7 +138,7 @@ def run_tsp_heuristic(
                 error=data.get("error"),
                 traceback=data.get("traceback"),
             )
-
+    
     # 如果子进程崩溃到连 try/except 都没来得及跑（比如语法级/底层错误）
     stderr = proc.stderr.strip() or "子进程未返回有效结果"
     return SandboxResult(ok=False, runtime_ms=elapsed, error=stderr)
@@ -134,10 +146,10 @@ def run_tsp_heuristic(
 
 if __name__ == "__main__":
     from app.problems.tsp import build_distance_matrix, generate_instance
+    
 
     cities = generate_instance(num_cities=10, seed=42)
     matrix = build_distance_matrix(cities)
-
     good_code = """
 def select_next_node(current_city, unvisited_cities, distance_matrix):
     # 最经典的“最近邻”贪心策略
@@ -152,6 +164,7 @@ def select_next_node(current_city, unvisited_cities, distance_matrix):
 def select_next_node(current_city, unvisited_cities, distance_matrix):
     return current_city  # 故意作弊：返回自己
 """
+
 
     print("1. 正常最近邻:", run_tsp_heuristic(good_code, matrix))
     print("2. 死循环测试:", run_tsp_heuristic(loop_code, matrix, timeout_s=1.0))

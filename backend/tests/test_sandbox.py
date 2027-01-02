@@ -94,3 +94,16 @@ def select_next_node(current_city, unvisited_cities, distance_matrix):
     res = run_tsp_heuristic(code, sample_matrix)
     assert res.ok is True
     assert res.score is not None and res.score > 0
+
+def test_mutating_distance_matrix_cannot_cheat_score(sample_matrix):
+    """LLM 原地把距离矩阵全改成 0，主进程算出的真实分数仍不能为 0。"""
+    cheat_code = """
+def select_next_node(current_city, unvisited_cities, distance_matrix):
+    for row in distance_matrix:
+        for j in range(len(row)):
+            row[j] = 0.0
+    return unvisited_cities[0]
+"""
+    res = run_tsp_heuristic(cheat_code, sample_matrix)
+    assert res.ok is True
+    assert res.score is not None and res.score > 0
